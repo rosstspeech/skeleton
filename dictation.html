@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speechmatics Real Time Dictation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      /* ── Design tokens ── */
+      :root {
+        --teal-50:  #eafbf6;
+        --teal-100: #c8f3e6;
+        --teal-400: #14b88a;
+        --teal-500: #0a9b73;
+        --teal-600: #067d5e;
+
+        --bg:            #fafaf7;
+        --bg-elev:       #ffffff;
+        --bg-sunk:       #f3f3ee;
+        --bg-hover:      #f0f0eb;
+        --bg-active:     #e8e8e2;
+        --border:        #e6e6df;
+        --border-strong: #d4d4cc;
+
+        --text:   #0e0f0d;
+        --text-2: #4a4d47;
+        --text-3: #7a7d75;
+        --text-4: #a4a79f;
+
+        --accent:       var(--teal-500);
+        --accent-hover: var(--teal-600);
+        --accent-soft:  var(--teal-50);
+        --accent-fg:    #ffffff;
+
+        --shadow-sm: 0 1px 2px rgba(10,30,25,0.04), 0 1px 1px rgba(10,30,25,0.03);
+        --shadow-md: 0 4px 12px rgba(10,30,25,0.06), 0 2px 4px rgba(10,30,25,0.04);
+        --shadow-lg: 0 24px 48px rgba(10,30,25,0.10), 0 4px 12px rgba(10,30,25,0.05);
+
+        --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+        --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+        --topbar-h: 48px; --sidebar-w: 264px;
+        --motion-fast: 120ms; --motion: 220ms;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        line-height: 1.5;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      /* ── App shell ── */
+      .app-shell {
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* ── Sidebar ── */
+      .sidebar {
+        width: var(--sidebar-w);
+        min-width: var(--sidebar-w);
+        background: var(--bg-elev);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .sidebar__brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        height: var(--topbar-h);
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      .brand-mark { width: 22px; height: 22px; display: grid; place-items: center; color: var(--accent); flex-shrink: 0; }
+      .brand-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+      .brand-sub  { font-size: 10.5px; color: var(--text-3); margin-left: auto; font-family: var(--font-mono); }
+
+      .sidebar-body { flex: 1; overflow-y: auto; padding: 6px 0; }
+
+      /* ── Config sections ── */
+      .cfg-section { margin: 0; }
+      .cfg-section summary {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 16px;
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-3);
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+        transition: color var(--motion-fast) var(--ease);
+      }
+      .cfg-section summary:hover { color: var(--text-2); }
+      .cfg-section[open] summary { color: var(--text-2); }
+      .cfg-section summary::-webkit-details-marker { display: none; }
+      .cfg-section summary::after {
+        content: '▾';
+        font-size: 10px;
+        margin-left: auto;
+        color: var(--text-4);
+        transition: transform 0.15s ease;
+      }
+      .cfg-section:not([open]) summary::after { transform: rotate(-90deg); }
+
+      /* ── Field rows ── */
+      .cfg-fields { padding: 2px 0 8px; }
+      .field-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 16px;
+        transition: background var(--motion-fast) var(--ease);
+      }
+      .field-row:hover { background: var(--bg-hover); }
+      .field-row > label:first-child {
+        font-size: 12.5px;
+        color: var(--text-2);
+        flex: 1;
+        min-width: 0;
+        cursor: default;
+      }
+      .field-row input[type="text"],
+      .field-row input[type="password"],
+      .field-row input[type="number"],
+      .field-row select {
+        font-size: 12px;
+        font-family: var(--font-sans);
+        padding: 5px 8px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-sm);
+        width: 128px;
+        background: var(--bg-sunk);
+        color: var(--text);
+        outline: none;
+        flex-shrink: 0;
+        transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease);
+      }
+      .field-row input[type="text"]:focus,
+      .field-row input[type="password"]:focus,
+      .field-row input[type="number"]:focus,
+      .field-row select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+        background: var(--bg-elev);
+      }
+      .field-row input[type="text"]:hover:not(:focus),
+      .field-row input[type="password"]:hover:not(:focus),
+      .field-row input[type="number"]:hover:not(:focus),
+      .field-row select:hover:not(:focus) { border-color: var(--border-strong); }
+
+      /* Toggle switch */
+      .toggle-wrap {
+        position: relative;
+        width: 30px;
+        height: 17px;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+      .toggle-wrap input[type="checkbox"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        cursor: pointer;
+        z-index: 1;
+      }
+      .toggle-track {
+        width: 30px; height: 17px;
+        border-radius: 999px;
+        background: var(--bg-active);
+        position: relative;
+        pointer-events: none;
+        transition: background var(--motion) var(--ease);
+      }
+      .toggle-track::after {
+        content: '';
+        position: absolute;
+        left: 2px; top: 2px;
+        width: 13px; height: 13px;
+        border-radius: 50%;
+        background: var(--bg-elev);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+        transition: left var(--motion) var(--ease);
+      }
+      .toggle-wrap input:checked ~ .toggle-track { background: var(--accent); }
+      .toggle-wrap input:checked ~ .toggle-track::after { left: 15px; }
+
+      /* ── Sidebar footer ── */
+      .sidebar__footer {
+        padding: 10px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+      .avatar {
+        width: 26px; height: 26px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--teal-400), var(--teal-500));
+        color: #fff;
+        display: grid; place-items: center;
+        font-size: 10px; font-weight: 700;
+        flex-shrink: 0;
+      }
+      .user-name { font-size: 12.5px; font-weight: 500; }
+      .user-org  { font-size: 11px; color: var(--text-3); }
+
+      /* ── Main area ── */
+      .main-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--bg);
+      }
+
+      /* ── Topbar ── */
+      .topbar {
+        height: var(--topbar-h);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-elev);
+        flex-shrink: 0;
+      }
+      .tb-title { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+      .crumb-sep { color: var(--text-4); font-weight: 400; }
+      .crumb-end { color: var(--text-3); font-weight: 400; }
+      .tb-spacer { flex: 1; }
+
+      /* Status chip */
+      .status-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 500;
+        background: var(--bg-sunk);
+        border: 1px solid var(--border);
+        color: var(--text-2);
+      }
+      .status-chip__dot {
+        width: 6px; height: 6px;
+        border-radius: 50%;
+        background: var(--text-4);
+        flex-shrink: 0;
+        transition: background var(--motion) var(--ease);
+      }
+
+      .session-id-badge {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--text-3);
+        padding: 3px 9px;
+        background: var(--bg-sunk);
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border);
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* ── Transcript scroll area ── */
+      .tx-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 32px 48px 20px;
+        min-height: 0;
+        scroll-behavior: smooth;
+      }
+
+      #transcripts {
+        margin: 0 auto;
+        font-size: 17px;
+        line-height: 1.65;
+        color: var(--text);
+        letter-spacing: -0.005em;
+      }
+
+      /* ── Transport bar ── */
+      .tx-transport-wrap {
+        flex-shrink: 0;
+        padding: 12px 16px 20px;
+        display: flex;
+        justify-content: center;
+        background: linear-gradient(to top, var(--bg) 55%, transparent);
+        position: relative;
+        z-index: 5;
+      }
+
+      .transport {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 5px 8px 5px 8px;
+        box-shadow: var(--shadow-lg);
+        min-width: 440px;
+      }
+
+      .transport__rec {
+        width: 38px; height: 38px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-fg);
+        display: grid; place-items: center;
+        border: none;
+        cursor: pointer;
+        transition: all var(--motion) var(--ease);
+        flex-shrink: 0;
+      }
+      .transport__rec:hover { transform: scale(1.06); background: var(--accent-hover); }
+      .transport__rec--live {
+        background: #c5361f !important;
+        animation: recPulse 1.6s ease-in-out infinite;
+      }
+      .transport__rec--live:hover { background: #a82e18 !important; }
+      @keyframes recPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(197,54,31,0.45); }
+        50%       { box-shadow: 0 0 0 8px rgba(197,54,31,0); }
+      }
+
+      .transport__label {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-2);
+        padding: 0 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      #waveform {
+        flex: 1;
+        min-width: 0;
+        height: 28px;
+        display: block;
+        border-radius: var(--r-xs);
+      }
+
+      .transport__divider {
+        width: 1px; height: 20px;
+        background: var(--border);
+        margin: 0 2px;
+        flex-shrink: 0;
+      }
+
+      .transport__btn {
+        width: 32px; height: 32px;
+        border-radius: 50%;
+        display: grid; place-items: center;
+        color: var(--text-2);
+        background: none;
+        border: none;
+        cursor: pointer;
+        transition: all var(--motion-fast) var(--ease);
+        flex-shrink: 0;
+      }
+      .transport__btn:hover { background: var(--bg-hover); color: var(--text); }
+      .transport__btn--danger { color: #c5361f; }
+      .transport__btn--danger:hover { background: rgba(197,54,31,0.1); color: #c5361f; }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; border: 2px solid var(--bg); }
+      ::-webkit-scrollbar-thumb:hover { background: var(--text-4); }
+
+      /* ── Voice commands panel ── */
+      .vc-panel { padding: 4px 16px 10px; }
+      .vc-list { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
+      .vc-row { display: flex; align-items: center; gap: 4px; }
+      .vc-phrase {
+        flex: 1; min-width: 0;
+        font-size: 11.5px; padding: 4px 6px;
+        border: 1px solid var(--border); border-radius: var(--r-xs);
+        background: var(--bg-sunk); color: var(--text); outline: none;
+        font-family: var(--font-sans);
+        transition: border-color var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease);
+      }
+      .vc-repl {
+        width: 86px; flex-shrink: 0;
+        font-size: 11px; padding: 4px 6px;
+        border: 1px solid var(--border); border-radius: var(--r-xs);
+        background: var(--bg-sunk); color: var(--text-2); outline: none;
+        font-family: var(--font-mono);
+        transition: border-color var(--motion-fast) var(--ease), background var(--motion-fast) var(--ease);
+      }
+      .vc-phrase:focus, .vc-repl:focus { border-color: var(--accent); background: var(--bg-elev); }
+      .vc-sep { font-size: 11px; color: var(--text-4); flex-shrink: 0; }
+      .vc-delete {
+        width: 22px; height: 22px;
+        display: grid; place-items: center;
+        background: none; border: none;
+        color: var(--text-4); cursor: pointer;
+        border-radius: var(--r-xs); flex-shrink: 0;
+        transition: all var(--motion-fast) var(--ease);
+      }
+      .vc-delete:hover { background: rgba(197,54,31,0.1); color: #c5361f; }
+      .vc-add-btn {
+        width: 100%; padding: 4px;
+        font-size: 11px;
+        border: 1.5px dashed var(--border-strong); border-radius: var(--r-sm);
+        background: none; color: var(--text-3); cursor: pointer;
+        font-family: var(--font-sans);
+        transition: all var(--motion-fast) var(--ease);
+      }
+      .vc-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+      .vc-section { margin-bottom: 8px; }
+      .vc-section-label {
+        font-size: 10px; font-weight: 500;
+        letter-spacing: 0.07em; text-transform: uppercase;
+        color: var(--text-3);
+        display: flex; align-items: baseline; justify-content: space-between;
+        margin: 6px 0 4px;
+      }
+      .vc-section-sub { font-size: 9.5px; letter-spacing: 0; text-transform: none; color: var(--text-4); font-weight: 400; }
+    </style>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar__brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M3 12C3 12 5 6 12 6C19 6 21 12 21 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M3 12C3 12 5 18 12 18C19 18 21 12 21 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-name">RT Dictation</div>
+        <div class="brand-sub">real-time</div>
+      </div>
+
+      <div class="sidebar-body">
+
+        <details class="cfg-section" open>
+          <summary>Connection</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="api-key-input">API Key</label>
+              <input id="api-key-input" type="password" placeholder="Insert key" />
+            </div>
+          </div>
+        </details>
+
+        <details class="cfg-section" open>
+          <summary>Language &amp; Model</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="language-input">Language</label>
+              <input id="language-input" type="text" value="en" placeholder="e.g. en" />
+            </div>
+            <div class="field-row">
+              <label for="domain-input">Domain</label>
+              <input id="domain-input" type="text" placeholder="e.g. finance" />
+            </div>
+            <div class="field-row">
+              <label for="output-locale-input">Output locale</label>
+              <input id="output-locale-input" type="text" placeholder="e.g. en-GB" />
+            </div>
+            <div class="field-row">
+              <label for="operating-point-input">Operating point</label>
+              <select id="operating-point-input">
+                <option value="enhanced" selected>enhanced</option>
+                <option value="standard">standard</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="max-delay-input">Max delay (s)</label>
+              <input id="max-delay-input" type="number" value="1" min="0.7" max="4" step="0.1" />
+            </div>
+            <div class="field-row">
+              <label for="max-delay-mode-input">Max delay mode</label>
+              <select id="max-delay-mode-input">
+                <option value="flexible" selected>flexible</option>
+                <option value="fixed">fixed</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="enable-partials-input">Enable partials</label>
+              <label class="toggle-wrap">
+                <input id="enable-partials-input" type="checkbox" />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+            <div class="field-row">
+              <label for="enable-entities-input">Enable entities</label>
+              <label class="toggle-wrap">
+                <input id="enable-entities-input" type="checkbox" checked />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <details class="cfg-section">
+          <summary>Diarization</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="diarization-input">Mode</label>
+              <select id="diarization-input">
+                <option value="none" selected>none</option>
+                <option value="speaker">speaker</option>
+                <option value="channel">channel</option>
+                <option value="channel_and_speaker">channel + speaker</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="max-speakers-input">Max speakers</label>
+              <input id="max-speakers-input" type="number" min="2" step="1" placeholder="auto" />
+            </div>
+            <div class="field-row">
+              <label for="speaker-sensitivity-input">Sensitivity</label>
+              <input id="speaker-sensitivity-input" type="number" min="0" max="1" step="0.05" placeholder="default" />
+            </div>
+            <div class="field-row">
+              <label for="prefer-current-speaker-input">Prefer current</label>
+              <label class="toggle-wrap">
+                <input id="prefer-current-speaker-input" type="checkbox" />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <details class="cfg-section">
+          <summary>Punctuation</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="punct-sensitivity-input">Sensitivity</label>
+              <input id="punct-sensitivity-input" type="number" value="0.5" min="0" max="1" step="0.05" />
+            </div>
+            <div class="field-row">
+              <label for="punct-marks-input">Permitted marks</label>
+              <input id="punct-marks-input" type="text" placeholder='blank=none, "all"=all' />
+            </div>
+          </div>
+        </details>
+
+        <details class="cfg-section" open>
+          <summary>End of Utterance</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="eou-enabled-input">Enable EOU</label>
+              <label class="toggle-wrap">
+                <input id="eou-enabled-input" type="checkbox" checked />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+            <div class="field-row" id="eou-threshold-row">
+              <label for="eou-threshold-input">Silence trigger (s)</label>
+              <input id="eou-threshold-input" type="number" value="0.5" min="0" max="2" step="0.1" />
+            </div>
+          </div>
+        </details>
+
+        <details class="cfg-section" open>
+          <summary>Audio &amp; Filtering</summary>
+          <div class="cfg-fields">
+            <div class="field-row">
+              <label for="volume-threshold-input">Volume threshold</label>
+              <input id="volume-threshold-input" type="number" min="0" max="100" step="1" placeholder="off" />
+            </div>
+            <div class="field-row">
+              <label for="remove-disfluencies-input">Remove disfluencies</label>
+              <label class="toggle-wrap">
+                <input id="remove-disfluencies-input" type="checkbox" />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+            <div class="field-row">
+              <label for="render-punctuation-input">Render punctuation</label>
+              <label class="toggle-wrap">
+                <input id="render-punctuation-input" type="checkbox" checked />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+            <div class="field-row">
+              <label for="voice-commands-input">Voice commands</label>
+              <label class="toggle-wrap">
+                <input id="voice-commands-input" type="checkbox" checked />
+                <div class="toggle-track"></div>
+              </label>
+            </div>
+            <div id="voice-commands-panel" class="vc-panel">
+              <div id="vc-list"></div>
+            </div>
+          </div>
+        </details>
+
+      </div>
+
+      <div class="sidebar__footer">
+        <div class="avatar">SM</div>
+        <div>
+          <div class="user-name">Speechmatics</div>
+          <div class="user-org">Dictation demo</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main ── -->
+    <main class="main-area">
+
+      <!-- Topbar -->
+      <div class="topbar">
+        <div class="tb-title">
+          <span class="crumb-end">Transcribe</span>
+          <span class="crumb-sep">/</span>
+          <span>Dictation</span>
+        </div>
+        <div class="tb-spacer"></div>
+        <div class="status-chip">
+          <div class="status-chip__dot"></div>
+          <span id="status">DISCONNECTED</span>
+        </div>
+        <div class="session-id-badge" id="session-id">—</div>
+      </div>
+
+      <!-- Transcript scroll area -->
+      <div class="tx-body">
+        <div id="transcripts"></div>
+      </div>
+
+      <!-- Transport bar -->
+      <div class="tx-transport-wrap">
+        <div class="transport">
+          <button id="session-button" class="transport__rec" title="Start recording">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="12" r="8"/>
+            </svg>
+          </button>
+          <span class="transport__label" id="transport-label">Ready to transcribe</span>
+          <canvas id="waveform" width="300" height="28"></canvas>
+          <div class="transport__divider"></div>
+          <button id="session-button-force-stop" class="transport__btn transport__btn--danger" title="Force stop" style="display:none">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+<script>
+// State management
+const state = {
+running: false,
+connectionStatus: "disconnected",
+audioContext: null,
+mediaStream: null,
+processor: null,
+ws: null,
+transcripts: [],
+partial: "",
+currentSpeaker: "",
+audioSequence: 0
+};
+
+// DOM elements
+const elements = {
+  button: null,
+  buttonForce: null,
+  statusDiv: null,
+  sessionIdDiv: null,
+  transcriptsDiv: null,
+  txBody: null,
+  waveformCanvas: null,
+  waveformCtx: null,
+  transportLabel: null,
+};
+
+document.addEventListener("DOMContentLoaded", initializeApp);
+
+function initializeApp() {
+  cacheElements();
+  updateStatus("disconnected");
+  addEventListeners();
+}
+
+function drawWaveform(inputBuffer) {
+  const canvas = elements.waveformCanvas;
+  const ctx = elements.waveformCtx;
+
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height / 2);
+
+  const sliceWidth = canvas.width / inputBuffer.length;
+
+  for (let i = 0; i < inputBuffer.length; i++) {
+    const x = i * sliceWidth;
+    const y = (1 - inputBuffer[i]) * canvas.height / 2;
+    ctx.lineTo(x, y);
+  }
+
+  ctx.strokeStyle = "#0a9b73";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+let scrollScheduled = false;
+
+function scheduleScrollToBottom() {
+  if (!scrollScheduled) {
+    scrollScheduled = true;
+    requestAnimationFrame(() => {
+      elements.txBody.scrollTop = elements.txBody.scrollHeight;
+      scrollScheduled = false;
+    });
+  }
+}
+
+function cacheElements() {
+  elements.button = document.getElementById("session-button");
+  elements.buttonForce = document.getElementById("session-button-force-stop");
+  elements.statusDiv = document.getElementById("status");
+  elements.sessionIdDiv = document.getElementById("session-id");
+  elements.transcriptsDiv = document.getElementById("transcripts");
+  elements.txBody = document.querySelector(".tx-body");
+  elements.waveformCanvas = document.getElementById("waveform");
+  elements.waveformCtx = elements.waveformCanvas.getContext("2d");
+  elements.transportLabel = document.getElementById("transport-label");
+  elements.apiKeyInput = document.getElementById("api-key-input");
+  elements.languageInput = document.getElementById("language-input");
+  elements.domainInput = document.getElementById("domain-input");
+  elements.outputLocaleInput = document.getElementById("output-locale-input");
+  elements.operatingPointInput = document.getElementById("operating-point-input");
+  elements.maxDelayInput = document.getElementById("max-delay-input");
+  elements.maxDelayModeInput = document.getElementById("max-delay-mode-input");
+  elements.enablePartialsInput = document.getElementById("enable-partials-input");
+  elements.enableEntitiesInput = document.getElementById("enable-entities-input");
+  elements.diarizationInput = document.getElementById("diarization-input");
+  elements.maxSpeakersInput = document.getElementById("max-speakers-input");
+  elements.speakerSensitivityInput = document.getElementById("speaker-sensitivity-input");
+  elements.preferCurrentSpeakerInput = document.getElementById("prefer-current-speaker-input");
+  elements.punctSensitivityInput = document.getElementById("punct-sensitivity-input");
+  elements.punctMarksInput = document.getElementById("punct-marks-input");
+  elements.eouEnabledInput = document.getElementById("eou-enabled-input");
+  elements.eouThresholdInput = document.getElementById("eou-threshold-input");
+  elements.eouThresholdRow = document.getElementById("eou-threshold-row");
+  elements.volumeThresholdInput = document.getElementById("volume-threshold-input");
+  elements.removeDisfluenciesInput = document.getElementById("remove-disfluencies-input");
+  elements.renderPunctuationInput = document.getElementById("render-punctuation-input");
+  elements.voiceCommandsInput = document.getElementById("voice-commands-input");
+}
+
+function addEventListeners() {
+  elements.button.addEventListener("click", toggleSession);
+  elements.buttonForce.addEventListener("click", forceStopSession);
+  elements.eouEnabledInput.addEventListener("change", () => {
+    elements.eouThresholdRow.style.display = elements.eouEnabledInput.checked ? "" : "none";
+  });
+
+  const vcPanel = document.getElementById("voice-commands-panel");
+
+  vcPanel.style.display = elements.voiceCommandsInput.checked ? "" : "none";
+  if (elements.voiceCommandsInput.checked) renderVoiceCommands();
+
+  elements.voiceCommandsInput.addEventListener("change", () => {
+    vcPanel.style.display = elements.voiceCommandsInput.checked ? "" : "none";
+    if (elements.voiceCommandsInput.checked) renderVoiceCommands();
+  });
+}
+
+function setTransportRecording(isRecording) {
+  if (isRecording) {
+    elements.button.classList.add('transport__rec--live');
+    elements.button.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
+    elements.transportLabel.textContent = "Transcribing…";
+  } else {
+    elements.button.classList.remove('transport__rec--live');
+    elements.button.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/></svg>`;
+    elements.transportLabel.textContent = "Ready to transcribe";
+  }
+}
+
+function toggleSession() {
+  if (!state.running) {
+    startSession();
+    setTransportRecording(true);
+    elements.buttonForce.style.display = "grid";
+  } else {
+    stopSession(false);
+    setTransportRecording(false);
+    elements.buttonForce.style.display = "none";
+  }
+  state.running = !state.running;
+}
+
+function forceStopSession() {
+if (state.running) {
+  setTransportRecording(false);
+  elements.buttonForce.style.display = "none";
+  stopSession(true);
+}
+state.running = false;
+}
+
+async function startSession() {
+try {
+  state.audioSequence = 0;
+  state.transcripts = [];
+  state.currentSpeaker = "";
+  pendingWord = null;
+  pendingWordSpan = null;
+  elements.transcriptsDiv.innerHTML = "";
+
+  await setupAudioStream();
+
+  setupWebSocket();
+} catch (error) {
+  alert("Unable to access the microphone.");
+  console.error("Error accessing microphone:", error);
+}
+}
+
+async function setupAudioStream() {
+state.mediaStream = await navigator.mediaDevices.getUserMedia({
+  audio: {
+    sampleRate: 16000,
+    sampleSize: 16,
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  },
+});
+
+state.audioContext = new AudioContext({ sampleRate: 16000 });
+const input = state.audioContext.createMediaStreamSource(state.mediaStream);
+
+state.processor = state.audioContext.createScriptProcessor(512, 1, 1);
+input.connect(state.processor);
+state.processor.connect(state.audioContext.destination);
+}
+
+async function fetchJWTToken() {
+try {
+  const response = await fetch("https://mp.speechmatics.com/v1/api_keys?type=rt", {
+    method: "post",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${elements.apiKeyInput.value.trim()}`
+    },
+    body: JSON.stringify({
+      "ttl": 600,
+      "region":"eu"
+    })
+  })
+
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.key_value;
+} catch (error) {
+  console.error('Error fetching JWT token', error);
+  throw error;
+}
+}
+
+async function setupWebSocket() {
+  const jwt = await fetchJWTToken();
+  if (!jwt) {
+    throw new Error('JWT token not found');
+  }
+  const wsUrl = new URL("/v2/", "wss://neu.rt.speechmatics.com");
+  wsUrl.searchParams.append("jwt", jwt);
+  wsUrl.searchParams.append("sm-app", "skeleton-demo");
+  state.ws = new WebSocket(wsUrl.toString());
+
+  state.ws.onopen = () => handleWebSocketOpen();
+  state.ws.onmessage = handleWebSocketMessage;
+  state.ws.onerror = handleWebSocketError;
+  state.ws.onclose = handleWebSocketClose;
+
+  state.processor.onaudioprocess = handleAudioProcess;
+}
+
+function handleWebSocketOpen() {
+  console.log("WebSocket connected");
+  updateStatus("starting");
+  sendStartRecognitionMessage();
+}
+
+function sendStartRecognitionMessage() {
+  const transcription_config = {
+    language: elements.languageInput.value.trim() || "en",
+    operating_point: elements.operatingPointInput.value,
+    max_delay: parseFloat(elements.maxDelayInput.value),
+    max_delay_mode: elements.maxDelayModeInput.value,
+    enable_partials: elements.enablePartialsInput.checked,
+    enable_entities: elements.enableEntitiesInput.checked,
+    punctuation_overrides: {
+      permitted_marks: (() => {
+        const v = elements.punctMarksInput.value.trim();
+        if (v.toLowerCase() === "all") return "all";
+        if (!v) return [];
+        return v.split(/[\s,]+/).filter(Boolean);
+      })(),
+      sensitivity: parseFloat(elements.punctSensitivityInput.value)
+    }
+  };
+
+  const domain = elements.domainInput.value.trim();
+  if (domain) transcription_config.domain = domain;
+
+  const outputLocale = elements.outputLocaleInput.value.trim();
+  if (outputLocale) transcription_config.output_locale = outputLocale;
+
+  const diarization = elements.diarizationInput.value;
+  if (diarization !== "none") {
+    transcription_config.diarization = diarization;
+    const diarizationConfig = {};
+    const maxSpeakers = parseInt(elements.maxSpeakersInput.value);
+    if (!isNaN(maxSpeakers) && maxSpeakers >= 2) diarizationConfig.max_speakers = maxSpeakers;
+    const speakerSensitivity = parseFloat(elements.speakerSensitivityInput.value);
+    if (!isNaN(speakerSensitivity)) diarizationConfig.speaker_sensitivity = speakerSensitivity;
+    if (elements.preferCurrentSpeakerInput.checked) diarizationConfig.prefer_current_speaker = true;
+    if (Object.keys(diarizationConfig).length) transcription_config.speaker_diarization_config = diarizationConfig;
+  }
+
+  if (elements.eouEnabledInput.checked) {
+    transcription_config.conversation_config = {
+      end_of_utterance_silence_trigger: parseFloat(elements.eouThresholdInput.value)
+    };
+  }
+
+  const volumeThreshold = parseFloat(elements.volumeThresholdInput.value);
+  if (!isNaN(volumeThreshold)) {
+    transcription_config.audio_filtering_config = { volume_threshold: volumeThreshold };
+  }
+
+  const filterConfig = {};
+  if (elements.removeDisfluenciesInput.checked) filterConfig.remove_disfluencies = true;
+  if (elements.voiceCommandsInput.checked) {
+    const replacements = Object.entries(singleWordReplacements)
+      .filter(([from]) => from.trim())
+      .map(([from, to]) => ({ from, to }));
+    if (replacements.length) filterConfig.replacements = replacements;
+  }
+  if (Object.keys(filterConfig).length) {
+    transcription_config.transcript_filtering_config = filterConfig;
+  }
+
+  const message = {
+    message: "StartRecognition",
+    audio_format: {
+      type: "raw",
+      encoding: "pcm_s16le",
+      sample_rate: 16000
+    },
+    transcription_config
+  };
+  console.log(JSON.stringify(message));
+  state.ws.send(JSON.stringify(message));
+}
+
+function handleWebSocketMessage(event) {
+  handleJsonMessage(JSON.parse(event.data));
+}
+
+function handleJsonMessage(data) {
+if (data.event && data.event.sessionId) {
+  updateSessionId(data.event.sessionId);
+}
+if (data.message) {
+  handleMessageUpdate(data);
+}
+}
+
+function handleMessageUpdate(data) {
+switch (data.message) {
+  case "Info":
+    if (data.type === "status_update" && data.event && data.event.status) {
+      updateStatus(data.event.status);
+    }
+    break;
+  case "Warning":
+  case "Error":
+    console.log(data);
+    break;
+  case "RecognitionStarted":
+    console.log('received RecognitionStarted', data);
+    updateStatus("running");
+    updateSessionId(data.id);
+    break;
+  case "AudioAdded":
+      state.audioSequence = data.seq_no;
+      break;
+  case "AddPartialTranscript":
+      if(data.metadata.transcript !== "") {
+        // console.log("[PARTIAL]"+data.metadata.transcript);
+      }
+      updatePartials(data);
+      break;
+  case "AddTranscript":
+      updateTranscript(data);
+      break;
+  case "EndOfUtterance":
+    console.log("EndOfUtterance received", data);
+    // const resultSpan = document.createElement("span");
+    //       resultSpan.innerHTML = " <strong>[EOU]</strong> ";
+    // elements.transcriptsDiv.appendChild(resultSpan);
+    break;
+  case "EndOfTranscript":
+    if (state.ws.readyState === WebSocket.OPEN) {
+      console.log("Closing session on EndOfTranscript", data);
+      closeWebSocket();
+    }
+    break;
+}
+}
+
+function handleWebSocketError(error) {
+  console.error("WebSocket error:", error);
+}
+
+function handleWebSocketClose(message) {
+  console.log(message);
+  console.log("WebSocket closed");
+  updateStatus("disconnected");
+  elements.transportLabel.textContent = "Ready to transcribe";
+}
+
+function handleAudioProcess(event) {
+  const inputBuffer = event.inputBuffer.getChannelData(0);
+  const pcm16Array = float32ToPcm16(inputBuffer);
+
+  drawWaveform(inputBuffer);
+
+  if (state.connectionStatus === "running" && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(pcm16Array.buffer);
+  }
+}
+
+function stopSession(force) {
+  if (state.ws) {
+    if (state.ws.readyState === WebSocket.OPEN) {
+      const endMessage = {
+        message: "EndOfStream",
+        last_seq_no: state.audioSequence
+      };
+      console.log("Sending EndOfStream: ", endMessage);
+      state.ws.send(JSON.stringify(endMessage));
+    }
+
+    if (force) {
+      console.log("Closing session - forced");
+      closeWebSocket();
+    }
+  }
+}
+
+function closeWebSocket() {
+  state.ws.close();
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach(track => track.stop());
+  }
+  if (state.processor) {
+    state.processor.disconnect();
+  }
+  if (state.audioContext) {
+    state.audioContext.close();
+  }
+}
+
+function updateStatus(status) {
+  state.connectionStatus = status;
+  elements.statusDiv.textContent = status.toUpperCase();
+}
+
+function updateSessionId(sessionId) {
+  elements.sessionIdDiv.textContent = sessionId;
+}
+
+function updatePartials(data) {
+  const partialContent = data.metadata.transcript;
+  if (!partialContent) return;
+
+  let partialSpan = document.getElementById("partial-span");
+  if (partialSpan) {
+    partialSpan.remove();
+  }
+
+  partialSpan = document.createElement("span");
+  partialSpan.id = "partial-span";
+  partialSpan.style.opacity = 0.5;
+  partialSpan.style.fontStyle = "italic";
+  elements.transcriptsDiv.appendChild(partialSpan);
+
+  data.results.forEach(item => {
+    let separator = " ";
+    if(item.type === "punctuation") {
+      separator = "";
+    }
+    partialSpan.innerHTML += escapeHTML(separator+item.alternatives[0].content);
+  })
+
+  scheduleScrollToBottom();
+}
+
+// Single-word replacements — sent to Speechmatics via transcript_filtering_config.replacements
+const singleWordReplacements = {
+  '/^[cC]omma$/':       ',',
+  '/^[pP]eriod$/':      '.',
+  '/^[cC]olon$/':       ':',
+  '/^[sS]emicolon$/':   ';',
+  '/^[hH]yphen$/':      '-',
+  '/^[dD]ash$/':        ' — ',
+  '/^[sS]lash$/':       '/',
+  '/^[bB]ackslash$/':   '\\',
+  '/^[aA]postrophe$/':  "'",
+  '/^[eE]xclamation$/': '!',
+  '/^[qQ]uestion$/':    '?',
+  '/^[aA]sterisk$/':    '*',
+  '/^[aA]mpersand$/':   '&',
+  '/^[uU]nderscore$/':  '_',
+  '/^[hH]ash$/':        '#',
+};
+
+// Multi-word commands — handled client-side in updateTranscript
+const voiceCommands = {
+  'new line':         '<br>',
+  'new paragraph':    '<br><br>',
+  'tab key':          '&emsp;',
+  'open quote':       ' "',
+  'close quote':      '" ',
+  'open paren':       ' (',
+  'close paren':      ') ',
+  'open bracket':     ' [',
+  'close bracket':    '] ',
+  'open brace':       ' {',
+  'close brace':      '} ',
+  'full stop':        '.',
+  'question mark':    '?',
+  'exclamation mark': '!',
+};
+
+function renderVoiceCommands() {
+  const list = document.getElementById("vc-list");
+  list.innerHTML = "";
+  list.appendChild(renderCommandSection(
+    singleWordReplacements,
+    "Word replacements",
+    "via Speechmatics API · single words"
+  ));
+  list.appendChild(renderCommandSection(
+    voiceCommands,
+    "Formatting commands",
+    "client-side · multi-word phrases · HTML ok"
+  ));
+}
+
+function renderCommandSection(commandObj, label, sublabel) {
+  const wrap = document.createElement("div");
+  wrap.className = "vc-section";
+
+  const hdr = document.createElement("div");
+  hdr.className = "vc-section-label";
+  hdr.innerHTML = `${label} <span class="vc-section-sub">${sublabel}</span>`;
+  wrap.appendChild(hdr);
+
+  const rows = document.createElement("div");
+  Object.entries(commandObj).forEach(([phrase, replacement]) => {
+    rows.appendChild(makeVcRow(commandObj, phrase, replacement));
+  });
+  wrap.appendChild(rows);
+
+  const addBtn = document.createElement("button");
+  addBtn.className = "vc-add-btn";
+  addBtn.textContent = "+ Add";
+  addBtn.addEventListener("click", () => {
+    commandObj[""] = "";
+    const row = makeVcRow(commandObj, "", "");
+    rows.appendChild(row);
+    row.querySelector(".vc-phrase").focus();
+  });
+  wrap.appendChild(addBtn);
+
+  return wrap;
+}
+
+function makeVcRow(commandObj, phrase, replacement) {
+  const row = document.createElement("div");
+  row.className = "vc-row";
+  row.dataset.phrase = phrase;
+
+  const phraseInput = document.createElement("input");
+  phraseInput.className = "vc-phrase";
+  phraseInput.type = "text";
+  phraseInput.value = phrase;
+  phraseInput.placeholder = "phrase";
+  phraseInput.title = "Spoken phrase (lowercase)";
+
+  const sep = document.createElement("span");
+  sep.className = "vc-sep";
+  sep.textContent = "→";
+
+  const replInput = document.createElement("input");
+  replInput.className = "vc-repl";
+  replInput.type = "text";
+  replInput.value = replacement;
+  replInput.placeholder = "output";
+  replInput.title = "Replacement text (HTML allowed for formatting commands)";
+
+  const delBtn = document.createElement("button");
+  delBtn.className = "vc-delete";
+  delBtn.title = "Remove";
+  delBtn.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+  replInput.addEventListener("input", () => {
+    const p = row.dataset.phrase;
+    if (p in commandObj) commandObj[p] = replInput.value;
+  });
+
+  phraseInput.addEventListener("blur", () => {
+    const oldPhrase = row.dataset.phrase;
+    const newPhrase = phraseInput.value.toLowerCase().trim();
+    if (newPhrase === oldPhrase) return;
+    const repl = commandObj[oldPhrase] ?? replInput.value;
+    delete commandObj[oldPhrase];
+    if (newPhrase) commandObj[newPhrase] = repl;
+    row.dataset.phrase = newPhrase;
+  });
+
+  delBtn.addEventListener("click", () => {
+    delete commandObj[row.dataset.phrase];
+    row.remove();
+  });
+
+  row.appendChild(phraseInput);
+  row.appendChild(sep);
+  row.appendChild(replInput);
+  row.appendChild(delBtn);
+  return row;
+}
+
+let pendingWord = null;
+let pendingWordSpan = null;
+
+function updateTranscript(data) {
+
+  const existingPartial = document.getElementById("partial-span");
+  if (existingPartial) {
+    existingPartial.remove();
+  }
+
+  state.transcripts.push(data);
+  const resultSpan = document.createElement("span");
+  const results = data.results;
+  const commandsEnabled = elements.voiceCommandsInput.checked;
+
+  let skipFirst = false;
+  if (commandsEnabled && pendingWord && results.length > 0 && results[0].type === 'word') {
+    const firstContent = results[0].alternatives[0].content;
+    const twoWordPhrase = (pendingWord + ' ' + firstContent).toLowerCase();
+    if (voiceCommands[twoWordPhrase]) {
+      if (pendingWordSpan && pendingWordSpan.parentNode) {
+        pendingWordSpan.innerHTML = pendingWordSpan.innerHTML.replace(new RegExp('\\s*' + escapeHTML(pendingWord) + '$'), '');
+      }
+      resultSpan.innerHTML += sanitizeCommandHTML(voiceCommands[twoWordPhrase]);
+      skipFirst = true;
+    }
+    pendingWord = null;
+    pendingWordSpan = null;
+  }
+
+  for (let i = 0; i < results.length; i++) {
+    if (skipFirst && i === 0) continue;
+
+    const item = results[i];
+    const speaker = item.alternatives[0].speaker || "unknown";
+    const content = item.alternatives[0].content;
+
+    if (item.type === "punctuation") {
+      if (elements.renderPunctuationInput.checked)
+        resultSpan.innerHTML += escapeHTML(content);
+      continue;
+    }
+
+    if (state.currentSpeaker !== speaker && speaker !== "unknown") {
+      let predetails = "<br />";
+      if (state.currentSpeaker === "") predetails = "";
+      state.currentSpeaker = speaker;
+      const speakerTitle = document.createElement("strong");
+      speakerTitle.innerHTML = predetails + "Speaker " + speaker + ":";
+      resultSpan.appendChild(speakerTitle);
+    }
+
+    let handled = false;
+    if (commandsEnabled && i + 1 < results.length && item.type === 'word') {
+      const nextContent = results[i + 1].alternatives[0].content;
+      const twoWordPhrase = (content + ' ' + nextContent).toLowerCase();
+      if (voiceCommands[twoWordPhrase]) {
+        resultSpan.innerHTML += sanitizeCommandHTML(voiceCommands[twoWordPhrase]);
+        i++;
+        handled = true;
+      }
+    }
+
+    if (commandsEnabled && !handled && i === results.length - 1 && item.type === 'word') {
+      const lowerContent = content.toLowerCase();
+      const couldBeCommandStart = Object.keys(voiceCommands).some(cmd => cmd.startsWith(lowerContent + ' '));
+      if (couldBeCommandStart) {
+        pendingWord = content;
+        pendingWordSpan = resultSpan;
+      }
+    }
+
+    if (!handled) {
+      resultSpan.innerHTML += escapeHTML(' ' + content.toLowerCase());
+    }
+  }
+
+  if (resultSpan.innerHTML.trim() !== '') {
+    elements.transcriptsDiv.appendChild(resultSpan);
+    scheduleScrollToBottom();
+  }
+}
+
+const float32ToPcm16 = (float32Array) => {
+const pcm16Array = new Int16Array(float32Array.length);
+for (let i = 0; i < float32Array.length; i++) {
+  const s = Math.max(-1, Math.min(1, float32Array[i]));
+  pcm16Array[i] = s < 0 ? s * 32768 : s * 32767;
+}
+return pcm16Array;
+};
+
+// Allow only <br> tags; strip everything else to prevent injection via user-edited replacements.
+const sanitizeCommandHTML = (value) => value.replace(/<(?!br\s*\/?)[^>]+>/gi, '');
+
+const escapeHTML = (unsafe) => {
+return unsafe
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#039;");
+};
+</script>
+
+</body>
+</html>
